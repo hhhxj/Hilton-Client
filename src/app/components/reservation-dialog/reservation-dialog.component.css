@@ -1,0 +1,33 @@
+.mat-dialog-content {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.full-width {
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+mat-form-field {
+  display: block;
+}
+
+mat-dialog-actions {
+  padding: 16px;
+  border-top: 1px solid #eee;
+}
+
+@media (max-width: 600px) {
+  .mat-dialog-container {
+    padding: 16px;
+  }
+
+  mat-dialog-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  mat-dialog-actions button {
+    width: 100%;
+  }
+}
