@@ -1,0 +1,36 @@
+<div class="container">
+  <h2>Reservation List</h2>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="loading">Loading reservations...</div>
+
+  <!-- Error State -->
+  <div *ngIf="error && !loading" class="error">{{ error }}</div>
+
+  <!-- Reservations Table -->
+  <table *ngIf="reservations.length && !loading && !error" class="reservation-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Date</th>
+        <th>Time</th>
+        <th>Party Size</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let reservation of reservations" [class.confirmed]="reservation.status === 'confirmed'" [class.pending]="reservation.status === 'pending'" [class.cancelled]="reservation.status === 'cancelled'">
+        <td>{{ reservation.name }}</td>
+        <td>{{ reservation.email }}</td>
+        <td>{{ reservation.date | date:'mediumDate' }}</td>
+        <td>{{ reservation.time }}</td>
+        <td>{{ reservation.partySize }}</td>
+        <td>{{ reservation.status | uppercase }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Empty State -->
+  <div *ngIf="reservations.length === 0 && !loading && !error" class="empty">No reservations found.</div>
+</div>
