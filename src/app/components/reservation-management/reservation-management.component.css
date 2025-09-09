@@ -1,5 +1,6 @@
 .reservation-container {
-  max-width: 1200px;
+  width: 80%;
+  height: 100%;
   margin: 0 auto;
   padding: 20px;
 }
@@ -13,6 +14,14 @@
 
 table {
   width: 100%;
+}
+
+.even-row {
+  background-color: #e3f2fd;
+}
+
+.odd-row {
+  background-color: #ffffff;
 }
 
 .status-confirmed {

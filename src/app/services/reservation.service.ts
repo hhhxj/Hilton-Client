@@ -1,44 +1,96 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Observable, throwError, shareReplay } from 'rxjs';
+import { catchError, tap, map } from 'rxjs/operators';
 import { Reservation } from '../interfaces/reservation';
+import { HttpHeaders } from '@angular/common/http';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ReservationService {
-  private readonly reservationsSubject = new BehaviorSubject<Reservation[]>([]);
-  reservations$ = this.reservationsSubject.asObservable();
-  private currentId = 1;
+  private apiUrl = '/api/reservations';
+  reservations$: Observable<Reservation[]>;
 
-  constructor() {}
-
-  getReservations(): Reservation[] {
-    return this.reservationsSubject.value;
+  constructor(private http: HttpClient) {
+    this.reservations$ = this.http.get<Reservation[]>(this.apiUrl).pipe(
+      map((reservations: Reservation[]) => reservations.map((res: Reservation) => ({
+        ...res,
+        contactInfo: res.contactInfo || { email: '', phone: '' }
+      }))),
+      shareReplay(1),
+      catchError(this.handleError)
+    );
   }
 
-  addReservation(reservation: Omit<Reservation, 'id'>): Reservation {
-    const newReservation = { ...reservation, id: this.currentId.toString() };
-    this.currentId++;
-    const updatedReservations = [...this.reservationsSubject.value, newReservation];
-    this.reservationsSubject.next(updatedReservations);
-    return newReservation;
+  getReservations(): Observable<Reservation[]> {
+    return this.http.get<Reservation[]>(this.apiUrl).pipe(
+      map((reservations: Reservation[]) => reservations.map((res: Reservation) => ({
+        ...res,
+        contactInfo: res.contactInfo || { email: '', phone: '' }
+      })))
+    );
   }
 
-  updateReservation(updatedReservation: Reservation): void {
-    const reservations = this.reservationsSubject.value;
-    const index = reservations.findIndex(r => r.id === updatedReservation.id);
-    if (index !== -1) {
-      reservations[index] = updatedReservation;
-      this.reservationsSubject.next([...reservations]);
+  addReservation(reservation: Omit<Reservation, 'id'>): Observable<Reservation> {
+    console.log('[RESERVATION SERVICE] Starting reservation submission');
+    console.log('[RESERVATION SERVICE] API URL:', this.apiUrl);
+    const httpHeaders = new HttpHeaders({
+      'Content-Type': 'application/json'
+    });
+    console.log('[RESERVATION SERVICE] Headers:', httpHeaders);
+    console.log('[RESERVATION SERVICE] Payload:', JSON.stringify(reservation, null, 2));
+    return this.http.post<Reservation>(this.apiUrl, reservation, { headers: httpHeaders }).pipe(
+      tap({
+        next: (response) => {
+          console.log('[RESERVATION SERVICE] Success response:', JSON.stringify(response, null, 2));
+          // Check for valid reservation response
+          if (!response.id) {
+            throw new Error(`Backend returned unexpected response format: ${JSON.stringify(response, null, 2)}`);
+          }
+        },
+        error: (err) => {
+          console.log('[RESERVATION SERVICE] HTTP Error occurred');
+          console.log('[RESERVATION SERVICE] Status:', err.status);
+          console.log('[RESERVATION SERVICE] Status Text:', err.statusText);
+          console.log('[RESERVATION SERVICE] Error Body:', JSON.stringify(err.error, null, 2));
+          console.log('[RESERVATION SERVICE] Complete Error:', JSON.stringify(err, null, 2));
+        },
+        complete: () => console.log('[RESERVATION SERVICE] Request completed')
+      }),
+      catchError((error: HttpErrorResponse) => {
+        // console.error('Error adding reservation:', error);
+        // console.error('Complete error response:', JSON.stringify(error, null, 2));
+        return this.handleError(error);
+      })
+    );
+  }
+
+  updateReservation(updatedReservation: Reservation): Observable<Reservation> {
+    return this.http.put<Reservation>(`${this.apiUrl}/${updatedReservation.id}`, updatedReservation).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  deleteReservation(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getReservationById(id: string): Observable<Reservation> {
+    return this.http.get<Reservation>(`${this.apiUrl}/${id}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  private handleError(error: HttpErrorResponse): Observable<never> {
+    let errorMessage = 'An unknown error occurred';
+    if (error.error instanceof ErrorEvent) {
+      errorMessage = `Error: ${error.error.message}`;
+    } else {
+      errorMessage = `Error Code: ${error.status}\nMessage: ${error.message}`;
     }
-  }
-
-  deleteReservation(id: string): void {
-    const updatedReservations = this.reservationsSubject.value.filter(r => r.id !== id);
-    this.reservationsSubject.next(updatedReservations);
-  }
-
-  getReservationById(id: string): Reservation | undefined {
-    return this.reservationsSubject.value.find(r => r.id === id);
+    return throwError(() => new Error(errorMessage));
   }
 }

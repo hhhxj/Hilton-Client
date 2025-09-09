@@ -4,47 +4,68 @@
   <form [formGroup]="reservationForm">
     <mat-form-field appearance="fill" class="full-width">
       <mat-label>Guest Name</mat-label>
-      <input matInput formControlName="name" placeholder="Enter guest name">
-      <mat-error *ngIf="reservationForm.get('name')?.invalid">
+      <input matInput formControlName="guestName" placeholder="Enter guest name">
+      <mat-error *ngIf="reservationForm.get('guestName')?.invalid">
         Guest name is required
       </mat-error>
     </mat-form-field>
 
     <mat-form-field appearance="fill" class="full-width">
-      <mat-label>Date</mat-label>
-      <input matInput formControlName="date" type="date">
-      <mat-error *ngIf="reservationForm.get('date')?.invalid">
-        Date is required
+      <mat-label>Arrival Date</mat-label>
+      <input matInput [matDatepicker]="datePicker" formControlName="arrivalDate" placeholder="Choose a date">
+      <mat-datepicker-toggle matIconSuffix [for]="datePicker"></mat-datepicker-toggle>
+      <mat-datepicker #datePicker></mat-datepicker>
+      <mat-error *ngIf="reservationForm.get('arrivalDate')?.hasError('required')">
+        Arrival date is required
       </mat-error>
     </mat-form-field>
 
-    <mat-form-field appearance="fill" class="full-width">
-      <mat-label>Time</mat-label>
-      <input matInput formControlName="time" type="time">
-      <mat-error *ngIf="reservationForm.get('time')?.invalid">
-        Time is required
+    <mat-form-field appearance="fill">
+      <mat-label>Arrival Time</mat-label>
+      <input matInput type="time" formControlName="arrivalTime">
+      <mat-error *ngIf="reservationForm.get('arrivalTime')?.hasError('required')">
+        Arrival time is required
       </mat-error>
     </mat-form-field>
+
+    <mat-error *ngIf="reservationForm.hasError('pastDateTime')">
+      Arrival date and time must be in the future
+    </mat-error>
 
     <mat-form-field appearance="fill" class="full-width">
       <mat-label>Number of Guests</mat-label>
-      <input matInput formControlName="guests" type="number" min="1">
-      <mat-error *ngIf="reservationForm.get('guests')?.invalid">
-        Please enter a valid number of guests (minimum 1)
+      <input matInput formControlName="tableSize" type="number" min="1">
+      <mat-error *ngIf="reservationForm.get('tableSize')?.hasError('max')">
+        Maximum number of guests is 20
       </mat-error>
+      <mat-error *ngIf="reservationForm.get('tableSize')?.invalid">Number of guests is required</mat-error>
     </mat-form-field>
 
-    <mat-form-field appearance="fill" class="full-width">
-      <mat-label>Contact Information</mat-label>
-      <input matInput formControlName="contact" placeholder="Phone or email">
-      <mat-error *ngIf="reservationForm.get('contact')?.invalid">
-        Contact information is required
-      </mat-error>
-    </mat-form-field>
+    <div formGroupName="contactInfo">
+      <mat-form-field appearance="fill" class="full-width">
+        <mat-label>Email</mat-label>
+        <input matInput formControlName="email" type="email" placeholder="Enter email">
+        <mat-error *ngIf="reservationForm.get('contactInfo.email')?.invalid">
+          Valid email is required
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="fill" class="full-width">
+        <mat-label>Phone</mat-label>
+        <input matInput formControlName="phone" placeholder="Enter phone number">
+        <mat-error *ngIf="reservationForm.get('contactInfo.phone')?.hasError('required')">
+          Phone number is required
+        </mat-error>
+        <mat-error *ngIf="reservationForm.get('contactInfo.phone')?.hasError('pattern')">
+          Please enter a valid phone number
+        </mat-error>
+      </mat-form-field>
+    </div>
 
     <mat-form-field appearance="fill" class="full-width">
       <mat-label>Status</mat-label>
       <mat-select formControlName="status">
+        <mat-option value="requested">Requested</mat-option>
         <mat-option value="confirmed">Confirmed</mat-option>
         <mat-option value="pending">Pending</mat-option>
         <mat-option value="cancelled">Cancelled</mat-option>
