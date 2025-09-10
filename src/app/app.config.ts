@@ -1,18 +1,28 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter, Routes } from '@angular/router';
-import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
+import { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { routes } from './app.routes';
+import { provideClientHydration } from '@angular/platform-browser';
+import { ApolloClientOptions, InMemoryCache, createHttpLink } from '@apollo/client';
+import { provideApollo } from 'apollo-angular';
 import { provideHttpClient } from '@angular/common/http';
-import { ReservationManagementComponent } from './components/reservation-management/reservation-management.component';
 
-const routes: Routes = [
-  { path: 'reservations', component: ReservationManagementComponent },
-  { path: '', redirectTo: '/reservations', pathMatch: 'full' as const },
-  { path: '**', redirectTo: '/reservations' }
-];
+const httpLink = createHttpLink({
+  uri: '/graphql',
+  fetchOptions: {
+    method: 'POST'
+  }
+});
+
+const apolloClientOptions: ApolloClientOptions<any> = {
+  link: httpLink,
+  cache: new InMemoryCache()
+};
 
 export const appConfig: ApplicationConfig = {
   providers: [
-  provideZoneChangeDetection({ eventCoalescing: true }),
-  provideRouter(routes), provideHttpClient(), provideClientHydration(withEventReplay())
-]
+    provideRouter(routes),
+    provideClientHydration(),
+    provideHttpClient(),
+    provideApollo(() => apolloClientOptions)
+  ]
 };

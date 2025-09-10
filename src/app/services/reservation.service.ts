@@ -1,96 +1,122 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError, shareReplay } from 'rxjs';
-import { catchError, tap, map } from 'rxjs/operators';
+import { Apollo } from 'apollo-angular';
+import { gql } from '@apollo/client/core';
+import { Observable, throwError } from 'rxjs';
+import { map, catchError } from 'rxjs/operators';
 import { Reservation } from '../interfaces/reservation';
-import { HttpHeaders } from '@angular/common/http';
 
-@Injectable({
-  providedIn: 'root'
-})
+interface GetReservationsResponse {
+  getAllReservations: Reservation[];
+}
+
+@Injectable({ providedIn: 'root' })
 export class ReservationService {
-  private apiUrl = '/api/reservations';
-  reservations$: Observable<Reservation[]>;
+  private GET_RESERVATIONS_QUERY = gql`
+    query GetAllReservations {
+      getAllReservations {
+        id
+        guestName
+        contactInfo { email phone }
+        arrivalTime
+        tableSize
+        status
+        specialRequests
+        createdAt
+        updatedAt
+      }
+    }
+  `;
 
-  constructor(private http: HttpClient) {
-    this.reservations$ = this.http.get<Reservation[]>(this.apiUrl).pipe(
-      map((reservations: Reservation[]) => reservations.map((res: Reservation) => ({
-        ...res,
-        contactInfo: res.contactInfo || { email: '', phone: '' }
-      }))),
-      shareReplay(1),
-      catchError(this.handleError)
-    );
-  }
+  private CREATE_RESERVATION_MUTATION = gql`
+    mutation CreateReservation($input: ReservationInput!) {
+      createReservation(input: $input) {
+        id
+        guestName
+        contactInfo { email phone }
+        arrivalTime
+        tableSize
+        status
+        specialRequests
+        createdAt
+        updatedAt
+      }
+    }
+  `;
+
+  private UPDATE_RESERVATION_MUTATION = gql`
+    mutation UpdateReservation($id: ID!, $input: ReservationInput!) {
+      updateReservation(id: $id, input: $input) {
+        id
+        guestName
+        contactInfo { email phone }
+        arrivalTime
+        tableSize
+        status
+        specialRequests
+        createdAt
+        updatedAt
+      }
+    }
+  `;
+
+  constructor(private apollo: Apollo) { }
 
   getReservations(): Observable<Reservation[]> {
-    return this.http.get<Reservation[]>(this.apiUrl).pipe(
-      map((reservations: Reservation[]) => reservations.map((res: Reservation) => ({
-        ...res,
-        contactInfo: res.contactInfo || { email: '', phone: '' }
-      })))
-    );
-  }
-
-  addReservation(reservation: Omit<Reservation, 'id'>): Observable<Reservation> {
-    console.log('[RESERVATION SERVICE] Starting reservation submission');
-    console.log('[RESERVATION SERVICE] API URL:', this.apiUrl);
-    const httpHeaders = new HttpHeaders({
-      'Content-Type': 'application/json'
-    });
-    console.log('[RESERVATION SERVICE] Headers:', httpHeaders);
-    console.log('[RESERVATION SERVICE] Payload:', JSON.stringify(reservation, null, 2));
-    return this.http.post<Reservation>(this.apiUrl, reservation, { headers: httpHeaders }).pipe(
-      tap({
-        next: (response) => {
-          console.log('[RESERVATION SERVICE] Success response:', JSON.stringify(response, null, 2));
-          // Check for valid reservation response
-          if (!response.id) {
-            throw new Error(`Backend returned unexpected response format: ${JSON.stringify(response, null, 2)}`);
-          }
-        },
-        error: (err) => {
-          console.log('[RESERVATION SERVICE] HTTP Error occurred');
-          console.log('[RESERVATION SERVICE] Status:', err.status);
-          console.log('[RESERVATION SERVICE] Status Text:', err.statusText);
-          console.log('[RESERVATION SERVICE] Error Body:', JSON.stringify(err.error, null, 2));
-          console.log('[RESERVATION SERVICE] Complete Error:', JSON.stringify(err, null, 2));
-        },
-        complete: () => console.log('[RESERVATION SERVICE] Request completed')
-      }),
-      catchError((error: HttpErrorResponse) => {
-        // console.error('Error adding reservation:', error);
-        // console.error('Complete error response:', JSON.stringify(error, null, 2));
-        return this.handleError(error);
+    return this.apollo.query<GetReservationsResponse>({
+      query: this.GET_RESERVATIONS_QUERY
+    }).pipe(
+      map(result => result.data?.getAllReservations || []),
+      catchError(err => {
+        console.error('完整错误对象:', JSON.stringify(err, null, 2));
+        console.error('GraphQL错误:', err.graphQLErrors);
+        console.error('网络错误详情:', err.networkError);
+        console.error('Error loading reservations:', err);
+        return throwError(() => err);
       })
     );
   }
 
-  updateReservation(updatedReservation: Reservation): Observable<Reservation> {
-    return this.http.put<Reservation>(`${this.apiUrl}/${updatedReservation.id}`, updatedReservation).pipe(
-      catchError(this.handleError)
+  addReservation(reservation: Omit<Reservation, 'id' | 'createdAt' | 'updatedAt'>): Observable<Reservation> {
+    return this.apollo.mutate<{ createReservation: Reservation }>({
+      mutation: this.CREATE_RESERVATION_MUTATION,
+      variables: { input: reservation }
+    }).pipe(
+      map(result => result.data?.createReservation!)
     );
   }
 
-  deleteReservation(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
-      catchError(this.handleError)
+  updateReservation(reservation: Reservation): Observable<Reservation> {
+    return this.apollo.mutate<{ updateReservation: Reservation }>({
+      mutation: this.UPDATE_RESERVATION_MUTATION,
+      variables: { id: reservation.id, input: reservation }
+    }).pipe(
+      map(result => result.data?.updateReservation!)
     );
   }
 
-  getReservationById(id: string): Observable<Reservation> {
-    return this.http.get<Reservation>(`${this.apiUrl}/${id}`).pipe(
-      catchError(this.handleError)
+  deleteReservation(id: string): Observable<Reservation> {
+    return this.apollo.mutate<{ cancelReservation: Reservation }>({
+      mutation: gql`
+        mutation CancelReservation($id: ID!) {
+          cancelReservation(id: $id) {
+            id
+            guestName
+            contactInfo {
+              email
+              phone
+            }
+            arrivalTime
+            tableSize
+            status
+            specialRequests
+            createdAt
+            updatedAt
+          }
+        }
+      `,
+      variables: { id }
+    }).pipe(
+      map(result => result.data?.cancelReservation!)
     );
-  }
-
-  private handleError(error: HttpErrorResponse): Observable<never> {
-    let errorMessage = 'An unknown error occurred';
-    if (error.error instanceof ErrorEvent) {
-      errorMessage = `Error: ${error.error.message}`;
-    } else {
-      errorMessage = `Error Code: ${error.status}\nMessage: ${error.message}`;
-    }
-    return throwError(() => new Error(errorMessage));
   }
 }

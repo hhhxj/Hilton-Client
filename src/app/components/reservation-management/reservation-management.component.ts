@@ -1,44 +1,42 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatTableModule } from '@angular/material/table';
-import { MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { Subject, takeUntil } from 'rxjs';
+import { Component, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ReservationService } from '../../services/reservation.service';
 import { Reservation } from '../../interfaces/reservation';
 import { ReservationDialogComponent } from '../reservation-dialog/reservation-dialog.component';
-import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTableModule } from '@angular/material/table';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatDialogModule } from '@angular/material/dialog';
+import { MatMenuModule } from '@angular/material/menu';
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-reservation-management',
   standalone: true,
-  imports: [CommonModule, MatButtonModule, MatMenuModule, MatTableModule, MatDialogModule, MatIconModule, ReservationDialogComponent],
+  imports: [CommonModule, MatTableModule, MatButtonModule, MatIconModule, MatDialogModule, MatMenuModule],
   templateUrl: './reservation-management.component.html',
-  styleUrls: ['./reservation-management.component.css']
+  styleUrl: './reservation-management.component.css'
 })
-export class ReservationManagementComponent implements OnInit, OnDestroy {
-  displayedColumns: string[] = ['name', 'arrivalTime', 'tableSize', 'status', 'actions'];
+export class ReservationManagementComponent implements OnInit {
   reservations: Reservation[] = [];
-  private destroy$ = new Subject<void>();
+  displayedColumns: string[] = ['guestName', 'arrivalTime', 'tableSize', 'status', 'actions'];
 
   constructor(
     private reservationService: ReservationService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private snackBar: MatSnackBar
   ) {}
 
   ngOnInit(): void {
-    this.reservationService.getReservations()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(reservations => {
-        this.reservations = reservations;
-      });
+    this.loadReservations();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  loadReservations(): void {
+    this.reservationService.getReservations().subscribe({
+      next: (data) => this.reservations = data,
+      error: (err: any) => console.error('Error loading reservations:', err)
+    });
   }
 
   openAddDialog(): void {
@@ -47,26 +45,15 @@ export class ReservationManagementComponent implements OnInit, OnDestroy {
       data: { isNew: true }
     });
 
-    dialogRef.afterClosed().subscribe((result: Reservation | undefined) => {
+    dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        console.log('Submitting reservation payload:', result);
-        this.reservationService.addReservation(result)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: (newReservation) => {
-              console.log('Reservation added successfully:', newReservation);
-              // 刷新预订列表
-              this.reservationService.getReservations()
-                .pipe(takeUntil(this.destroy$))
-                .subscribe(updatedReservations => {
-                  this.reservations = updatedReservations;
-                });
-            },
-            error: (err) => {
-              console.error('Error adding reservation:', err);
-              console.error('Server error details:', err.error);
-            }
-          });
+        this.reservationService.addReservation(result).subscribe({
+          next: () => {
+            this.loadReservations();
+            this.snackBar.open('Reservation added successfully', 'Close', { duration: 3000 });
+          },
+          error: (err: any) => console.error('Error adding reservation:', err)
+        });
       }
     });
   }
@@ -74,50 +61,38 @@ export class ReservationManagementComponent implements OnInit, OnDestroy {
   openEditDialog(reservation: Reservation): void {
     const dialogRef = this.dialog.open(ReservationDialogComponent, {
       width: '400px',
-      data: { ...reservation, isNew: false }
+      data: { isNew: false, reservation }
     });
 
-    dialogRef.afterClosed().subscribe((result: Reservation | undefined) => {
+    dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        this.reservationService.updateReservation(result)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: () => {
-              console.log('Reservation updated successfully');
-              this.reservationService.getReservations()
-                .pipe(takeUntil(this.destroy$))
-                .subscribe(updatedReservations => {
-                  this.reservations = updatedReservations;
-                });
-            },
-            error: (err) => console.error('Error updating reservation:', err)
-          });
+        this.reservationService.updateReservation(result).subscribe({
+          next: () => {
+            this.loadReservations();
+            this.snackBar.open('Reservation updated successfully', 'Close', { duration: 3000 });
+          },
+          error: (err: any) => console.error('Error updating reservation:', err)
+        });
       }
     });
   }
 
   deleteReservation(id: string): void {
     if (confirm('Are you sure you want to delete this reservation?')) {
-      this.reservationService.deleteReservation(id)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            console.log('Reservation deleted successfully');
-            this.reservationService.getReservations()
-              .pipe(takeUntil(this.destroy$))
-              .subscribe(updatedReservations => {
-                this.reservations = updatedReservations;
-              });
-          },
-          error: (err) => console.error('Error deleting reservation:', err)
-        });
+      this.reservationService.deleteReservation(id).subscribe({
+        next: () => {
+          this.loadReservations();
+          this.snackBar.open('Reservation deleted successfully', 'Close', { duration: 3000 });
+        },
+        error: (err: any) => console.error('Error deleting reservation:', err)
+      });
     }
   }
 
   viewReservation(reservation: Reservation): void {
-    this.dialog.open(ReservationDialogComponent, {
+    const dialogRef = this.dialog.open(ReservationDialogComponent, {
       width: '400px',
-      data: { ...reservation, isNew: false, viewOnly: true }
+      data: { isNew: false, reservation, viewOnly: true }
     });
   }
 }

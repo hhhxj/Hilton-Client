@@ -81,10 +81,10 @@ export class ReservationDialogComponent {
       console.log('表单验证通过，原始值:', formValue);
       
       // 构建与API完全匹配的预订对象
-      const reservation: Omit<Reservation, 'id'> = {
+      const reservation: Omit<Reservation, 'id' | 'createdAt' | 'updatedAt'> = {
         guestName: formValue.guestName,
         tableSize: formValue.tableSize,
-        arrivalTime: new Date(`${new Date(formValue.arrivalDate).toISOString().split('T')[0]}T${formValue.arrivalTime}`),
+        arrivalTime: new Date(`${new Date(formValue.arrivalDate).toISOString().split('T')[0]}T${formValue.arrivalTime}`).toISOString(),
         contactInfo: {
           email: formValue.contactInfo.email,
           phone: formValue.contactInfo.phone

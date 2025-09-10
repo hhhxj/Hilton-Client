@@ -6,16 +6,16 @@ export enum ReservationStatus {
 }
 
 export interface Reservation {
-  id?: string;
+  id: string;
   guestName: string;
-  tableSize: number;
-  arrivalTime: Date;
   contactInfo: {
     email: string;
     phone: string;
   };
+  arrivalTime: string;
+  tableSize: number;
   status: ReservationStatus;
   specialRequests?: string;
-  createdAt?: Date;
-  updatedAt?: Date;
+  createdAt: string;
+  updatedAt: string;
 }
