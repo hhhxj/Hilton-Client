@@ -42,7 +42,7 @@ export class ReservationDialogComponent {
   constructor(
     private fb: FormBuilder,
     private dialogRef: MatDialogRef<ReservationDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: Reservation & { isNew: boolean; viewOnly?: boolean },
+    @Inject(MAT_DIALOG_DATA) public data: Reservation & { isNew: boolean; reservation?: Reservation;viewOnly?: boolean },
     private reservationService: ReservationService,
     private snackBar: MatSnackBar
   ) {
@@ -51,7 +51,7 @@ export class ReservationDialogComponent {
     this.reservationForm = this.fb.group({
       guestName: ['', Validators.required],
       tableSize: [1, [Validators.required, Validators.min(1), Validators.max(20)]],
-      arrivalDate: ['', Validators.required],
+      arrivalDate: [null, Validators.required],
       arrivalTime: ['', Validators.required],
       contactInfo: this.fb.group({
         email: ['', [Validators.required, Validators.email]],
@@ -61,10 +61,22 @@ export class ReservationDialogComponent {
       specialRequests: ['']
     }, { validators: this.validateFutureDateTime });
     if (!this.isNew) {
+      // 解析日期时间并拆分日期和时间字段
+      let currentReservation = data.reservation;
+      let arrivalDate: Date | null = new Date(currentReservation?.arrivalTime || '');
+      let arrivalTime = '';
+      
+      if (!isNaN(arrivalDate.getTime())) {
+        arrivalTime = arrivalDate.toTimeString().slice(0, 5);
+      } else {
+        arrivalDate = null;
+      }
       // Transform old contact format to new contactInfo structure
       const transformedData = {
-        ...data,
-        contactInfo: data.contactInfo || { email: '', phone: '' }
+        ...currentReservation,
+        arrivalDate: arrivalDate,
+        arrivalTime: arrivalTime,
+        contactInfo: currentReservation?.contactInfo || { email: '', phone: '' }
       };
       this.reservationForm.patchValue(transformedData);
       if (this.viewOnly) {
@@ -116,8 +128,29 @@ export class ReservationDialogComponent {
   private validateFutureDateTime(group: FormGroup): ValidationErrors | null {
     const date = group.get('arrivalDate')?.value;
     const time = group.get('arrivalTime')?.value;
-    if (!date || !time) return null;
-    const combined = new Date(`${date.toISOString().split('T')[0]}T${time}`);
+    
+    // Validate date and time values before creating combined Date
+    if (!(date instanceof Date) || isNaN(date.getTime()) || !time) {
+      return null; // Let required validators handle empty/invalid fields
+    }
+    
+    // Validate time format (HH:MM)
+    const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    if (!timeRegex.test(time)) {
+      return { invalidTime: true };
+    }
+    
+    // Manually construct date string to avoid toISOString() issues
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateString = `${year}-${month}-${day}`;
+    const combined = new Date(`${dateString}T${time}`);
+    
+    if (isNaN(combined.getTime())) {
+      return { invalidDateTime: true };
+    }
+    
     return combined > new Date() ? null : { pastDateTime: true };
   }
 }

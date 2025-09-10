@@ -41,6 +41,11 @@
       <mat-error *ngIf="reservationForm.get('tableSize')?.invalid">Number of guests is required</mat-error>
     </mat-form-field>
 
+    <mat-form-field appearance="fill" class="full-width">
+      <mat-label>Special Requests</mat-label>
+      <textarea matInput formControlName="specialRequests" rows="3" placeholder="Any special requests or dietary restrictions"></textarea>
+    </mat-form-field>
+
     <div formGroupName="contactInfo">
       <mat-form-field appearance="fill" class="full-width">
         <mat-label>Email</mat-label>
